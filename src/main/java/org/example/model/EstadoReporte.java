@@ -1,6 +1,6 @@
 package org.example.model;
 
-public class EstadoReporte {
+public class    EstadoReporte {
     private int id_estado_reporte;
     private String nombre_estado;
 

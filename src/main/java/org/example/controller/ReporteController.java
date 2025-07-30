@@ -1,9 +1,12 @@
 package org.example.controller;
 
 import io.javalin.http.Context;
+import io.javalin.http.Handler;
 import org.example.model.Reporte;
 import org.example.service.ReporteService;
+
 import java.sql.SQLException;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
@@ -60,14 +63,23 @@ public class ReporteController {
         }
     }
 
-
+    /**
+     * Cambia el estado de un reporte a resuelto (estado = 2)
+     */
     public void resolverReporte(Context ctx) {
         int id_reporte = ctx.pathParamAsClass("id", Integer.class).get();
-        boolean exito = reporteService.resolverReporte(id_reporte);
+        boolean exito = false;
+        try {
+            exito = reporteService.cambiarEstado(id_reporte, 2);
+        } catch (SQLException e) {
+            ctx.status(500).result("Error al cambiar estado del reporte: " + e.getMessage());
+            return;
+        }
+
         if (exito) {
-            ctx.status(200);
+            ctx.status(200).result("Reporte marcado como resuelto.");
         } else {
-            ctx.status(404);
+            ctx.status(404).result("Reporte no encontrado.");
         }
     }
 
@@ -86,34 +98,44 @@ public class ReporteController {
         ctx.json(Map.of("promedio_horas", promedioHoras));
     }
 
-    public void findBySeccion(Context ctx) {
-        String seccionParam = ctx.pathParam("id_seccion");
-        if (seccionParam == null || seccionParam.isEmpty()) {
-            ctx.status(400).result("Falta parámetro 'id_seccion'");
-            return;
-        }
-
+    public void findBySeccionPaginado(Context ctx) {
         try {
-            int seccionId = Integer.parseInt(seccionParam);
-            List<Reporte> reportes = reporteService.findBySeccion(seccionId);
+            String param = ctx.queryParam("id_seccion");
+            if (param == null) {
+                ctx.status(400).result("Falta el parámetro 'id_seccion'");
+                return;
+            }
+
+            int idSeccion = Integer.parseInt(param);
+            int page = ctx.queryParamAsClass("page", Integer.class).getOrDefault(1);
+            int size = 9;
+
+            List<Reporte> reportes = reporteService.findBySeccionPaginado(idSeccion, page, size);
             ctx.json(reportes);
+
         } catch (NumberFormatException e) {
-            ctx.status(400).result("Parámetro 'seccion' inválido");
+            ctx.status(400).result("Parámetro 'id_seccion' inválido");
         } catch (SQLException e) {
-            ctx.status(500).result("Error al buscar reportes por sección: " + e.getMessage());
+            ctx.status(500).result("Error al obtener reportes por sección: " + e.getMessage());
         }
     }
 
-    public void findByTipo(Context ctx) {
+
+    public void findByTipoPaginado(Context ctx) {
         try {
             String param = ctx.queryParam("id_tipo");
             if (param == null) {
                 ctx.status(400).result("Falta el parámetro 'id_tipo'");
                 return;
             }
+
             int idTipo = Integer.parseInt(param);
-            List<Reporte> reportes = reporteService.findByTipo(idTipo);
+            int page = ctx.queryParamAsClass("page", Integer.class).getOrDefault(1); // Página, default 1
+            int size = 9; // Tamaño fijo
+
+            List<Reporte> reportes = reporteService.findByTipoPaginado(idTipo, page, size);
             ctx.json(reportes);
+
         } catch (NumberFormatException e) {
             ctx.status(400).result("Parámetro 'id_tipo' inválido");
         } catch (SQLException e) {
@@ -121,7 +143,8 @@ public class ReporteController {
         }
     }
 
-    public void findByEstado(Context ctx) {
+
+    public void findByEstadoPaginado(Context ctx) {
         try {
             String param = ctx.queryParam("id_estado");
             if (param == null) {
@@ -130,11 +153,14 @@ public class ReporteController {
             }
 
             int idEstado = Integer.parseInt(param);
-            List<Reporte> reportes = reporteService.findByEstado(idEstado);
+            int page = ctx.queryParamAsClass("page", Integer.class).getOrDefault(1);
+            int size = 9;
+
+            List<Reporte> reportes = reporteService.findByEstadoPaginado(idEstado, page, size);
             ctx.json(reportes);
 
         } catch (NumberFormatException e) {
-            ctx.status(400).result("Parámetro 'id_estado' inválido. Debe ser un número.");
+            ctx.status(400).result("Parámetro 'id_estado' inválido");
         } catch (SQLException e) {
             ctx.status(500).result("Error al obtener reportes por estado: " + e.getMessage());
         }
@@ -177,11 +203,58 @@ public class ReporteController {
         }
     }
 
+    public void obtenerCantidadPorTipo(Context ctx) {
+        try {
+            List<Map<String, Object>> resultado = reporteService.obtenerCantidadReportesPorTipo();
+            ctx.json(resultado);
+        } catch (SQLException e) {
+            ctx.status(500).json(Map.of("error", "Error al obtener estadísticas: " + e.getMessage()));
+        }
+    }
 
+    public void obtenerEstadisticasResumen(Context ctx) {
+        try {
+            org.example.DTO.EstadisticasResumenDTO resumen = reporteService.obtenerEstadisticasResumen();
+            ctx.json(resumen);
+        } catch (SQLException e) {
+            ctx.status(500).result("Error obteniendo estadísticas: " + e.getMessage());
+        }
+    }
 
+    public void eliminarLogicamenteReporte(Context ctx) {
+        int id_reporte = ctx.pathParamAsClass("id", Integer.class).get();
+        boolean exito = reporteService.eliminarLogicamente(id_reporte);
 
+        if (exito) {
+            ctx.status(200).result("Reporte desactivado correctamente.");
+        } else {
+            ctx.status(404).result("Reporte no encontrado.");
+        }
+    }
 
+    public void getTotalReportesGeneral(Context ctx) throws SQLException {
+        int total = reporteService.getTotalReportesGeneral();
+        ctx.json(Map.of("totalGeneral", total));
 
+    }
+
+    public void getTotalByEstado(Context ctx) throws SQLException {
+        int idEstado = Integer.parseInt(ctx.pathParam("idEstado"));
+        int total = reporteService.getTotalByEstado(idEstado);
+        ctx.json(Map.of("total", total));
+    }
+
+    public void getTotalBySeccion(Context ctx) throws SQLException {
+        int idSeccion = Integer.parseInt(ctx.pathParam("idSeccion"));
+        int total = reporteService.getTotalBySeccion(idSeccion);
+        ctx.json(Map.of("total", total));
+    }
+
+    public void getTotalByTipo(Context ctx) throws SQLException {
+        int idTipo = Integer.parseInt(ctx.pathParam("idTipo"));
+        int total = reporteService.getTotalByTipo(idTipo);
+        ctx.json(Map.of("total", total));
+    }
 
 
 }

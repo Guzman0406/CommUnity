@@ -66,7 +66,7 @@ public class UbicacionCalleSeccionController {
 
             Integer idUbicacion = service.getIdUbicacion(idSeccion, idCalle);
 
-            if (idUbicacion != null) {
+            if (idUbicacion != null && idUbicacion > 0) {
                 ctx.json(Map.of("id_ubicacion", idUbicacion));
             } else {
                 ctx.status(404).result("Ubicación no encontrada.");

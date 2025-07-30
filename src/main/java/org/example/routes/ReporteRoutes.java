@@ -9,60 +9,62 @@ public class ReporteRoutes {
     public static void registerRoutes(Javalin app) {
         ReporteController reporteController = AppModule.getReporteController();
 
-// total de reportes (número)
+        // Estadísticas resumen (para PDF, reportes, etc)
+        app.get("/reportes/estadisticas/resumen", reporteController::obtenerEstadisticasResumen);
+
+        //estos son para el total de reportes con filtros
+        //los 3 es para eso
+        app.get("/reportes/total/estado/{idEstado}", reporteController::getTotalByEstado);
+        app.get("/reportes/total/seccion/{idSeccion}", reporteController::getTotalBySeccion);
+        app.get("/reportes/total/tipo/{idTipo}", reporteController::getTotalByTipo);
+
+
+
+        // Total de reportes
         app.get("/reportes/total", reporteController::getTotalReportes);
 
-//los reportes de 9 en 9 dependiendo de su paginacion
-        // EJEMPLO: http://localhost:7001/reportes?page=1
+        //Total de reportes en general (sin importar si son activos o no)
+        app.get("/reportes/total-general", reporteController::getTotalReportesGeneral);
+
+        // Reportes paginados (9 por página), ejemplo: /reportes?page=1
         app.get("/reportes", reporteController::getReportesPaginados);
 
-// total de reportes resueltos
+        // Total de reportes resueltos
         app.get("/reportes/resueltos/total", reporteController::getTotalReportesResueltos);
 
-// tiempo promedio en resolver
+        // Tiempo promedio en resolver reportes (horas)
         app.get("/reportes/tiempo-promedio", reporteController::getTiempoPromedioResolucion);
 
-// Filtra reportes por sección
-// Ejemplo: /reportes/seccion/3
-        app.get("/reportes/seccion/{id_seccion}", reporteController::findBySeccion);
+        // Filtrar reportes por sección + paginacion, ejemplo: /reportes/seccion/3
+        app.get("/reportes/seccion-paginado", reporteController::findBySeccionPaginado);
 
-// Filtra reportes por tipo de incidente
-// Ejemplo:  /reportes/tipo?id_tipo=2
-        app.get("/reportes/tipo", reporteController::findByTipo);
 
-// Obtiene todos los reportes
-/* Ejemplo:  /reportes
-        app.get("/reportes", reporteController::getAllReportes);*/
+        // Filtrar reportes por tipo, ejemplo: /reportes/tipo?id_tipo=2
+        app.get("/reportes/tipo-paginado", reporteController::findByTipoPaginado);
 
-// Crea un nuevo reporte los datos son desde usuario hasta descripcion, lo demas se agrega en automatico
-// Ejemplo: /reportes
+
+        // Crear un nuevo reporte, datos desde usuario hasta descripción
         app.post("/reportes", reporteController::createReporte);
 
-// Actualiza un reporte específico identificado por su id
-// Ejemplo:  /reportes/1
+        // Actualizar un reporte específico (por id)
         app.put("/reportes/{id}", reporteController::updateReporte);
 
-// Marca un reporte específico como resuelto o cambia su estado a resuelto
-// Ejemplo:  /reportes/{id}/resolver
+        // Cambiar estado de reporte a resuelto, ejemplo: /reportes/{id}/resolver
         app.post("/reportes/{id}/resolver", reporteController::resolverReporte);
 
+        // Obtener reportes por estado paginados, ejemplo: /reportes/estado?id_estado=1
+        app.get("/reportes/estado-paginado", reporteController::findByEstadoPaginado);
 
-        // obtiene los reportes dependiendo del estado
-        // Ejemplo: /reportes/estado?id_estado=1
-        app.get("/reportes/estado", reporteController::findByEstado);
-
-
-//obtiene todos los reportes de un solo usuario
-//reportes/usuario?id_usuario=5
+        // Obtener reportes por usuario, ejemplo: /reportes/usuario?id_usuario=5
         app.get("/reportes/usuario", reporteController::findByUsuario);
 
+        // Estadísticas: cantidad de reportes por tipo de incidente
+        app.get("/estadisticas/por-tipo", reporteController::obtenerCantidadPorTipo);
 
+        // Eliminación lógica de reporte (marca activo=false)
+        app.delete("/reportes/{id}", reporteController::eliminarLogicamenteReporte);
 
-
-// Obtiene un reporte específico por su id, este va al final pq luego afecta a los demas
-// Ejemplo: /reportes/1
+        // Obtener reporte por id - debe ir al final para no interferir con otras rutas
         app.get("/reportes/{id}", reporteController::getReporteById);
-
-
     }
 }

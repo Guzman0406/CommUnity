@@ -6,6 +6,8 @@ import org.example.service.MensajeAdminService;
 
 import java.sql.SQLException;
 import java.util.List;
+import org.example.DTO.AvisosPaginadosDTO;
+
 
 public class MensajeAdminController {
 
@@ -102,6 +104,18 @@ public class MensajeAdminController {
             ctx.status(500).result("Error al obtener avisos mayores a 7 días: " + e.getMessage());
         }
     }
+
+    public void obtenerAvisosPaginados(Context ctx) throws SQLException {
+        int page = ctx.queryParamAsClass("page", Integer.class).getOrDefault(1);
+        int size = 9;
+
+        List<MensajeAdmin> avisos = mensajeAdminService.obtenerAvisosPaginados(page, size);
+        ctx.json(avisos);
+    }
+
+
+
+
 
 
 

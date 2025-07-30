@@ -5,7 +5,9 @@ import org.example.model.Reporte;
 
 import java.sql.*;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public class ReporteRepository {
 
@@ -18,7 +20,7 @@ public class ReporteRepository {
         String query = "SELECT id_reporte, id_usuario, id_tipo, id_ubicacion, referencia, descripcion, id_estado, fecha_creacion, fecha_actualizacion, activo FROM reporte";
 
         if (soloActivos) {
-            query += " WHERE activo = TRUE";
+            query += " WHERE activo = 1";
         }
 
         try (
@@ -46,7 +48,7 @@ public class ReporteRepository {
 
     public Reporte findById(int id_reporte) throws SQLException {
         Reporte reporte = null;
-        String query = "SELECT id_reporte, id_usuario, id_tipo, id_ubicacion, referencia, descripcion, id_estado, fecha_creacion, fecha_actualizacion, activo FROM reporte WHERE id_reporte = ?";
+        String query = "SELECT id_reporte, id_usuario, id_tipo, id_ubicacion, referencia, descripcion, id_estado, fecha_creacion, fecha_actualizacion, activo FROM reporte WHERE id_reporte = ? AND activo = 1";
 
         try (
                 Connection c = DatabaseConfig.getDataSource().getConnection();
@@ -118,26 +120,8 @@ public class ReporteRepository {
         }
     }
 
-
-
-    public boolean updateActivoStatus(int id_reporte, boolean activo) {
-        String query = "UPDATE reporte SET activo = ?, fecha_actualizacion = ? WHERE id_reporte = ?";
-        try (
-                Connection c = DatabaseConfig.getDataSource().getConnection();
-                PreparedStatement ps = c.prepareStatement(query)
-        ) {
-            ps.setBoolean(1, activo);
-            ps.setTimestamp(2, new Timestamp(System.currentTimeMillis())); // Actualiza la fecha al cambiar el estado
-            ps.setInt(3, id_reporte);
-
-            return ps.executeUpdate() == 1;
-        } catch (SQLException e) {
-            throw new RuntimeException("Error actualizando estado 'activo' del reporte con ID " + id_reporte + ": " + e.getMessage(), e);
-        }
-    }
-
     public int getTotalReportes() throws SQLException {
-        String sql = "SELECT COUNT(*) FROM reporte";
+        String sql = "SELECT COUNT(*) FROM reporte WHERE activo = 1";
         try (
                 Connection c = DatabaseConfig.getDataSource().getConnection();
                 PreparedStatement ps = c.prepareStatement(sql);
@@ -149,7 +133,7 @@ public class ReporteRepository {
     }
 
     public int getTotalReportesResueltos() throws SQLException {
-        String sql = "SELECT COUNT(*) FROM reporte WHERE id_estado = 3"; // Asegúrate que sea el nombre correcto del campo
+        String sql = "SELECT COUNT(*) FROM reporte WHERE id_estado = 2 AND activo = 1";
         try (
                 Connection c = DatabaseConfig.getDataSource().getConnection();
                 PreparedStatement ps = c.prepareStatement(sql);
@@ -160,13 +144,12 @@ public class ReporteRepository {
         }
     }
 
-
     public double getTiempoPromedioResolucionHoras() throws SQLException {
         String sql = """
-        SELECT AVG(TIMESTAMPDIFF(HOUR, fecha_creacion, fecha_actualizacion)) AS promedio_horas
-        FROM reporte
-        WHERE id_estado = 3 AND fecha_actualizacion IS NOT NULL
-    """;
+                    SELECT AVG(TIMESTAMPDIFF(HOUR, fecha_creacion, fecha_actualizacion)) AS promedio_horas
+                    FROM reporte
+                    WHERE id_estado = 2 AND fecha_actualizacion IS NOT NULL AND activo = 1
+                """;
         try (
                 Connection c = DatabaseConfig.getDataSource().getConnection();
                 PreparedStatement ps = c.prepareStatement(sql);
@@ -177,20 +160,27 @@ public class ReporteRepository {
         }
     }
 
-    public List<Reporte> findBySeccion(int seccionId) throws SQLException {
+    public List<Reporte> findBySeccionPaginado(int idSeccion, int page, int size) throws SQLException {
         List<Reporte> reportes = new ArrayList<>();
-        String sql = """
-        SELECT r.*
+        int offset = (page - 1) * size;
+
+        String query = """
+        SELECT r.id_reporte, r.id_usuario, r.id_tipo, r.id_ubicacion, r.referencia,
+               r.descripcion, r.id_estado, r.fecha_creacion, r.fecha_actualizacion, r.activo
         FROM reporte r
         JOIN ubicacioncalleseccion ucs ON r.id_ubicacion = ucs.id_ubicacion
-        WHERE ucs.id_seccion = ?
+        WHERE ucs.id_seccion = ? AND r.activo = 1
+        ORDER BY r.fecha_creacion DESC
+        LIMIT ? OFFSET ?
     """;
 
         try (
                 Connection c = DatabaseConfig.getDataSource().getConnection();
-                PreparedStatement ps = c.prepareStatement(sql);
+                PreparedStatement ps = c.prepareStatement(query)
         ) {
-            ps.setInt(1, seccionId);
+            ps.setInt(1, idSeccion);
+            ps.setInt(2, size);
+            ps.setInt(3, offset);
 
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
@@ -213,15 +203,25 @@ public class ReporteRepository {
         return reportes;
     }
 
-    public List<Reporte> findByTipo(int idTipo) throws SQLException {
+
+    public List<Reporte> findByTipoPaginado(int idTipo, int page, int size) throws SQLException {
         List<Reporte> reportes = new ArrayList<>();
-        String query = "SELECT id_reporte, id_usuario, id_tipo, id_ubicacion, referencia, descripcion, id_estado, fecha_creacion, fecha_actualizacion, activo FROM reporte WHERE id_tipo = ? AND activo = TRUE";
+        int offset = (page - 1) * size;
+
+        String query = "SELECT id_reporte, id_usuario, id_tipo, id_ubicacion, referencia, descripcion, id_estado, fecha_creacion, fecha_actualizacion, activo " +
+                "FROM reporte " +
+                "WHERE id_tipo = ? AND activo = 1 " +
+                "ORDER BY fecha_creacion DESC " +
+                "LIMIT ? OFFSET ?";
 
         try (
                 Connection c = DatabaseConfig.getDataSource().getConnection();
                 PreparedStatement ps = c.prepareStatement(query)
         ) {
             ps.setInt(1, idTipo);
+            ps.setInt(2, size);
+            ps.setInt(3, offset);
+
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     Reporte reporte = new Reporte();
@@ -239,20 +239,32 @@ public class ReporteRepository {
                 }
             }
         }
+
         return reportes;
     }
 
 
-
-    public List<Reporte> findByEstado(int idEstado) throws SQLException {
+    public List<Reporte> findByEstadoPaginado(int idEstado, int page, int size) throws SQLException {
         List<Reporte> reportes = new ArrayList<>();
-        String query = "SELECT id_reporte, id_usuario, id_tipo, id_ubicacion, referencia, descripcion, id_estado, fecha_creacion, fecha_actualizacion, activo FROM reporte WHERE id_estado = ? AND activo = TRUE";
+        int offset = (page - 1) * size;
+
+        String query = """
+        SELECT id_reporte, id_usuario, id_tipo, id_ubicacion, referencia, descripcion,
+               id_estado, fecha_creacion, fecha_actualizacion, activo
+        FROM reporte
+        WHERE id_estado = ? AND activo = 1
+        ORDER BY fecha_creacion DESC
+        LIMIT ? OFFSET ?
+    """;
 
         try (
                 Connection c = DatabaseConfig.getDataSource().getConnection();
                 PreparedStatement ps = c.prepareStatement(query)
         ) {
             ps.setInt(1, idEstado);
+            ps.setInt(2, size);
+            ps.setInt(3, offset);
+
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     Reporte reporte = new Reporte();
@@ -270,13 +282,14 @@ public class ReporteRepository {
                 }
             }
         }
+
         return reportes;
     }
 
 
     public List<Reporte> findByUsuario(int idUsuario) throws SQLException {
         List<Reporte> reportes = new ArrayList<>();
-        String query = "SELECT id_reporte, id_usuario, id_tipo, id_ubicacion, referencia, descripcion, id_estado, fecha_creacion, fecha_actualizacion, activo FROM reporte WHERE id_usuario = ? AND activo = TRUE";
+        String query = "SELECT id_reporte, id_usuario, id_tipo, id_ubicacion, referencia, descripcion, id_estado, fecha_creacion, fecha_actualizacion, activo FROM reporte WHERE id_usuario = ? AND activo = 1";
 
         try (
                 Connection c = DatabaseConfig.getDataSource().getConnection();
@@ -305,7 +318,7 @@ public class ReporteRepository {
 
     public List<Reporte> findAllWithPagination(int limit, int offset) throws SQLException {
         List<Reporte> reportes = new ArrayList<>();
-        String sql = "SELECT * FROM reporte ORDER BY fecha_creacion DESC, id_reporte DESC LIMIT ? OFFSET ?";
+        String sql = "SELECT * FROM reporte WHERE activo = 1 ORDER BY fecha_creacion DESC, id_reporte DESC LIMIT ? OFFSET ?";
 
         try (Connection c = DatabaseConfig.getDataSource().getConnection();
              PreparedStatement stmt = c.prepareStatement(sql)) {
@@ -332,10 +345,164 @@ public class ReporteRepository {
         }
 
         return reportes;
+
     }
 
+    public List<Map<String, Object>> obtenerCantidadReportesPorTipo() throws SQLException {
+        String query = """
+                    SELECT 
+                        tr.nombre_tipo AS tipo,
+                        COUNT(r.id_reporte) AS cantidad
+                    FROM 
+                        reporte r
+                    JOIN 
+                        tiporeporte tr ON r.id_tipo = tr.id_tipo
+                    
+                    GROUP BY 
+                        tr.nombre_tipo
+                    ORDER BY 
+                        cantidad DESC
+   
+                """;
+
+        List<Map<String, Object>> resultados = new ArrayList<>();
+
+        try (Connection conn = DatabaseConfig.getDataSource().getConnection();
+
+             PreparedStatement stmt = conn.prepareStatement(query);
+             ResultSet rs = stmt.executeQuery()) {
+
+            while (rs.next()) {
+                Map<String, Object> fila = new HashMap<>();
+                fila.put("tipo", rs.getString("tipo"));
+                fila.put("cantidad", rs.getInt("cantidad"));
+                resultados.add(fila);
+            }
+        }
+
+        return resultados;
+    }
+
+    public org.example.DTO.EstadisticasResumenDTO obtenerEstadisticasResumen() throws SQLException {
+        int total = getTotalReportes();
+        int resueltos = getTotalReportesResueltos();
+        double promedioHoras = getTiempoPromedioResolucionHoras();
+        int TotalReportesGeneral = getTotalReportesGeneral();
+
+        Map<String, Integer> porTipo = new HashMap<>();
+        for (Map<String, Object> fila : obtenerCantidadReportesPorTipo()) {
+            porTipo.put((String) fila.get("tipo"), (Integer) fila.get("cantidad"));
+        }
+
+        Map<String, Integer> porSeccion = obtenerCantidadReportesPorSeccion();
 
 
+        return new org.example.DTO.EstadisticasResumenDTO(total, resueltos, promedioHoras, TotalReportesGeneral, porTipo, porSeccion);
+    }
+
+    public Map<String, Integer> obtenerCantidadReportesPorSeccion() throws SQLException {
+        String query = """
+                    SELECT s.nombre_seccion AS seccion, COUNT(r.id_reporte) AS cantidad
+                    FROM reporte r
+                    JOIN ubicacioncalleseccion ucs ON r.id_ubicacion = ucs.id_ubicacion
+                    JOIN seccion s ON ucs.id_seccion = s.id_seccion
+                    
+                    GROUP BY s.nombre_seccion
+                    ORDER BY cantidad DESC
+                """;
+
+        Map<String, Integer> resultados = new HashMap<>();
+
+        try (Connection c = DatabaseConfig.getDataSource().getConnection();
+             PreparedStatement ps = c.prepareStatement(query);
+             ResultSet rs = ps.executeQuery()) {
+
+            while (rs.next()) {
+                resultados.put(rs.getString("seccion"), rs.getInt("cantidad"));
+            }
+        }
+
+        return resultados;
+    }
+
+    /**
+     * Actualiza el estado de un reporte dado su id.
+     * Usado para cambiar el estado a resuelto (id_estado = 2).
+     */
+    public boolean actualizarEstado(int id_reporte, int nuevoEstadoId) throws SQLException {
+        String query = "UPDATE reporte SET id_estado = ?, fecha_actualizacion = CURRENT_TIMESTAMP WHERE id_reporte = ?";
+        try (
+                Connection c = DatabaseConfig.getDataSource().getConnection();
+                PreparedStatement ps = c.prepareStatement(query)
+        ) {
+            ps.setInt(1, nuevoEstadoId);
+            ps.setInt(2, id_reporte);
+            return ps.executeUpdate() == 1;
+        }
+    }
+
+    public boolean updateActivoStatus(int id_reporte, boolean nuevoEstadoActivo) {
+        String query = "UPDATE reporte SET activo = ? WHERE id_reporte = ?";
+        try (
+                Connection c = DatabaseConfig.getDataSource().getConnection();
+                PreparedStatement ps = c.prepareStatement(query)
+        ) {
+            ps.setBoolean(1, nuevoEstadoActivo);
+            ps.setInt(2, id_reporte);
+            return ps.executeUpdate() == 1;
+        } catch (SQLException e) {
+            throw new RuntimeException("Error actualizando estado activo del reporte con ID " + id_reporte + ": " + e.getMessage(), e);
+        }
+    }
+
+    public int getTotalReportesGeneral() throws SQLException {
+        String sql = "SELECT COUNT(*) FROM reporte";
+        try (
+                Connection c = DatabaseConfig.getDataSource().getConnection();
+                PreparedStatement ps = c.prepareStatement(sql);
+                ResultSet rs = ps.executeQuery();
+        ) {
+            rs.next();
+            return rs.getInt(1);
+        }
+    }
+
+    public int getTotalByEstado(int idEstado) throws SQLException {
+        String query = "SELECT COUNT(*) FROM reporte WHERE activo = 1 AND id_estado = ?";
+        try (Connection conn = DatabaseConfig.getDataSource().getConnection();
+             PreparedStatement stmt = conn.prepareStatement(query)) {
+            stmt.setInt(1, idEstado);
+            ResultSet rs = stmt.executeQuery();
+            if (rs.next()) return rs.getInt(1);
+        }
+        return 0;
+    }
+
+    public int getTotalBySeccion(int idSeccion) throws SQLException {
+        String query = """
+        SELECT COUNT(*) FROM reporte r
+        JOIN ubicacioncalleseccion ucs ON r.id_ubicacion = ucs.id_ubicacion
+        WHERE r.activo = 1 AND ucs.id_seccion = ?
+    """;
+        try (Connection conn = DatabaseConfig.getDataSource().getConnection();
+             PreparedStatement stmt = conn.prepareStatement(query)) {
+            stmt.setInt(1, idSeccion);
+            ResultSet rs = stmt.executeQuery();
+            if (rs.next()) return rs.getInt(1);
+        }
+        return 0;
+    }
+
+    public int getTotalByTipo(int idTipo) throws SQLException {
+        String query = "SELECT COUNT(*) FROM reporte WHERE activo = 1 AND id_tipo = ?";
+        try (Connection conn = DatabaseConfig.getDataSource().getConnection();
+             PreparedStatement stmt = conn.prepareStatement(query)) {
+            stmt.setInt(1, idTipo);
+            ResultSet rs = stmt.executeQuery();
+            if (rs.next()) return rs.getInt(1);
+        }
+        return 0;
+    }
 
 
 }

@@ -5,7 +5,7 @@ import io.javalin.Javalin;
 import org.example.routes.*;
 
 
-public class Main {
+public class    Main {
     public static void main(String[] args) {
 
         System.out.println(">>> [DEBUG] Iniciando la configuración de Javalin...");

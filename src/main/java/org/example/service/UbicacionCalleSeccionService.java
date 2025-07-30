@@ -30,9 +30,9 @@ public class UbicacionCalleSeccionService {
         this.repository.delete(id);
     }
 
-    public Integer getIdUbicacion(int idSeccion, int idCalle) throws SQLException {
-        return repository.findIdUbicacion(idSeccion, idCalle);
-    }
+        public Integer getIdUbicacion(int idSeccion, int idCalle) throws SQLException {
+            return repository.findIdUbicacion(idSeccion, idCalle);
+        }
 
     public List<Calle> getCallesPorSeccion(int idSeccion) throws SQLException {return repository.findCallesBySeccion(idSeccion);}
 

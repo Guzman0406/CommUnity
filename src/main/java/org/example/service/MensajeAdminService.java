@@ -36,6 +36,15 @@ public class MensajeAdminService {
 
     public List<MensajeAdmin> getAvisosMayoresA7Dias() throws SQLException {return mensajeAdminRepository.findAvisosMayoresA7Dias();}
 
+    public List<MensajeAdmin> obtenerAvisosPaginados(int page, int size) throws SQLException {
+        return mensajeAdminRepository.findAllPaginated(page, size);
+    }
+
+
+    public int contarAvisos() throws SQLException {
+        return mensajeAdminRepository.contarAvisos();
+    }
+
 
 
 }

@@ -9,7 +9,7 @@ public class UbicacionCalleSeccionRoutes {
 
     public static void registerUbicacionCalleSeccion(Javalin app) {
         UbicacionCalleSeccionController ubicacionController = AppModule.getUbicacionCalleSeccionController();
-        CalleController calleController = AppModule.getCalleController(); // 👈 Declaras el controller
+        CalleController calleController = AppModule.getCalleController(); //  Declaras el controller
 
         app.get("/ubicaciones", ubicacionController::findAll);
         app.post("/ubicaciones", ubicacionController::create);

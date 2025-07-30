@@ -102,9 +102,7 @@ public class Reporte {
         return fecha_actualizacion;
     }
 
-    public void setFecha_actualizacion(Timestamp fecha_actualizacion) {
-        this.fecha_actualizacion = fecha_actualizacion;
-    }
+    public void setFecha_actualizacion(Timestamp fecha_actualizacion) {this.fecha_actualizacion = fecha_actualizacion;}
 
 
     public boolean isActivo() {
